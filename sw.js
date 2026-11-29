@@ -4,7 +4,7 @@
   ข้อควรระวัง: อยู่ origin เดียวกับแอปทำเล่ม (patsin1981.github.io) จึงลบเฉพาะ cache ที่ขึ้นต้น rbn- ของตัวเอง
   Author: Patsin · 2026-11-29
 */
-const VER = '1.1.2';
+const VER = '1.1.3';
 const SHELL_CACHE = 'rbn-' + VER;
 const SHARE_CACHE = 'rbn-share';
 const TILES = 'rb-tiles';      // ใช้ร่วมกับแอปทำเล่ม

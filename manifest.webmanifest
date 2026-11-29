@@ -3,7 +3,6 @@
   "short_name": "RB Nav",
   "description": "นำทาง roadbook แรลลี่ / TSD ด้วย GPS มือถือ",
   "lang": "th",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
