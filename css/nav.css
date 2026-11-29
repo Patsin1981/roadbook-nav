@@ -63,6 +63,7 @@ body.nomap #mapWrap{display:none}
 .trip-cell .big{font-family:var(--f);font-weight:800;font-size:clamp(44px,min(17vw,13vh),84px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
 .trip-cell .mid{font-family:var(--f);font-weight:700;font-size:clamp(32px,min(11vw,9vh),56px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
 .status{display:flex;gap:14px;align-items:center;font-family:var(--f);font-size:19px;font-weight:600;color:var(--mute);flex-wrap:wrap}
+#dLeft{color:var(--ink)}
 .status .clock{margin-left:auto;color:var(--ink);font-weight:800;font-size:26px;font-variant-numeric:tabular-nums}
 .gps{display:inline-flex;align-items:center;gap:6px}
 .gdot{width:12px;height:12px;border-radius:50%;background:#999;border:1.5px solid var(--ink)}
@@ -186,23 +187,51 @@ dialog.full .dlg{height:100%;padding-top:max(14px,env(safe-area-inset-top));padd
 .stage-row small{font-size:13px;opacity:.8}
 .stage-row .km{font-family:var(--f);font-weight:800;font-size:22px;display:flex;flex-direction:column;align-items:flex-end;line-height:1}
 
-/* ทั้งเล่ม */
-.list-dlg{padding-left:8px;padding-right:8px}
-.rb-list{flex:1 1 auto;overflow:auto;min-height:0;border-top:2px solid var(--rule)}
-.rb-row{display:grid;grid-template-columns:96px 72px minmax(0,1fr);border-bottom:1.5px solid var(--rule)}
-.rb-row>*{padding:6px;display:flex;flex-direction:column;justify-content:center;min-width:0}
-.rb-row>*+*{border-left:1px solid var(--rule)}
-.rb-row .rb-k{font-family:var(--f);font-variant-numeric:tabular-nums}
-.rb-row .rb-no{font-size:15px;color:var(--mute)}
-.rb-row .rb-tot{font-size:24px;font-weight:800;line-height:1}
-.rb-row .rb-par{font-size:16px;font-weight:600}
-.rb-row .rb-tulip{align-items:center}
-.rb-row .rb-text{font-size:16px;font-weight:600;gap:2px}
-.rb-row .rb-text .en{font-weight:400;font-size:14px;color:var(--mute)}
-.rb-row.passed{opacity:.45}
-.rb-row.next{background:var(--mark);color:#000}
-.rb-row.next .rb-tulip,.rb-row.next .rb-k{background:#fff}
-.rb-row.next .rb-no,.rb-row.next .rb-text .en{color:#222}
+/* ---------- โหมดเล่ม (แถวกระดาษเลื่อนเอง) ---------- */
+.strip-only{display:none!important}
+body.view-strip .strip-only{display:flex!important}
+body:not(.view-strip) #strip{display:none}
+body.view-strip #dNext,body.view-strip #dThen,body.view-strip #dDue{display:none!important}
+body.view-strip .trip{grid-template-columns:minmax(0,1.35fr) minmax(0,.95fr) minmax(0,1fr)}
+body.view-strip .trip-cell .big{font-size:clamp(40px,min(13vw,10vh),72px)}
+.trip-cell.capcell{border-left:2px solid var(--rule)}
+body.view-strip .dash{overflow:hidden}
+.strip{flex:1 1 auto;min-height:0;overflow:auto;position:relative;border:2px solid var(--rule);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sr{display:grid;grid-template-columns:minmax(84px,26%) 76px minmax(0,1fr);border-bottom:1.5px solid var(--rule);min-height:78px}
+.sr>*{padding:4px 6px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.sr>*+*{border-left:1px solid var(--rule)}
+.sr-k{font-family:var(--f);font-variant-numeric:tabular-nums;line-height:1.05}
+.sr-in{font-size:17px;font-weight:800;color:var(--blue)}
+.sr-tot{font-size:30px;font-weight:800;line-height:1}
+.sr-par{font-size:17px;font-weight:600}
+.sr-par i{font-style:normal;font-size:14px;color:var(--mute);margin-left:4px}
+.sr-left{font-size:14px;color:var(--mute);font-weight:600}
+.sr-tu{align-items:center}
+.sr-tx{font-size:16px;font-weight:600;line-height:1.25;gap:2px;overflow:hidden;overflow-wrap:anywhere}
+.sr-tx .en{font-weight:400;font-size:14px;color:var(--mute)}
+.sr-cap{align-self:flex-start;margin-top:3px;background:#FFE14D;color:#000;border:1.5px solid #000;font-family:var(--f);font-weight:800;font-size:17px;padding:0 5px;line-height:1.15}
+.sr.passed{background:#E6F4EA;color:#6A6A6A}
+.sr.passed .sr-cap{opacity:.55}
+body.night .sr.passed{background:#0E2A16;color:#8A8A8A}
+.sr.danger{box-shadow:inset 0 0 0 4px var(--red)}
+.sr.danger:not(.passed):not(.next){background:#FDECEC}
+body.night .sr.danger:not(.passed):not(.next){background:#3A0C0C}
+.sr.next{background:var(--mark);color:#000;min-height:96px}
+.sr.next .sr-k,.sr.next .sr-tu{background:#fff}
+.sr.next .sr-tot{font-size:36px}
+.sr.next .sr-tx{font-size:19px;font-weight:700}
+.sr.next .sr-tx .en,.sr.next .sr-left{color:#222}
+body.night .sr.next .sr-k,body.night .sr.next .sr-tu{background:var(--mark)}
+body.night .sr.next .sr-in{color:#000}
+.sr.next.flash{animation:flash .5s steps(1) 4}
+.strip .note{padding:12px}
+/* โหมดเล่มบนมือถือแนวตั้ง: ซ่อนแผนที่ให้เห็นหลายแถว (แนวนอน / แท็บเล็ต แผนที่อยู่ข้างๆ) */
+@media (max-width:899.98px) and (orientation:portrait),(max-width:639.98px){
+  body.view-strip main{grid-template-rows:minmax(0,1fr)}
+  body.view-strip #mapWrap{display:none}
+}
+#bView{border-color:var(--blue);color:var(--blue)}
+body.night #bView{border-color:#6CB4FF;color:#6CB4FF}
 
 /* ตั้งค่า */
 #setBody{overflow:auto;flex:1 1 auto;min-height:0}
@@ -257,3 +286,13 @@ dialog .toast{position:fixed}
   .ctl button{font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){.holding{animation:none;background-position:0 0}.rb-box.next.flash{animation:none;outline:4px solid var(--red)}}
+/* โหมดเล่ม + มือถือแนวนอน (จอเตี้ย): ปุ่มอยู่ซ้าย เล่มอยู่ขวาแทนแผนที่ */
+@media (orientation:landscape) and (max-height:600px){
+  body.view-strip main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  body.view-strip #mapWrap{display:none}
+  body.view-strip .dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-auto-rows:min-content;align-content:start;column-gap:8px;overflow:auto;border-right:0}
+  body.view-strip .dash>*{grid-column:1}
+  body.view-strip #strip{grid-column:2;grid-row:1 / span 40;height:calc(100dvh - 86px - env(safe-area-inset-top))}
+  body.view-strip .trip-cell .big{font-size:clamp(36px,9vh,56px)}
+  body.view-strip .trip-cell .mid{font-size:clamp(28px,7vh,40px)}
+}

@@ -49,10 +49,12 @@
       <button type="button" class="trip-cell partial" id="partialCell">
         <span class="lbl" data-i18n="nav.partial"></span><span class="mid" id="dPartial">-.--</span>
       </button>
+      <div class="trip-cell capcell strip-only"><span class="lbl">CAP</span><span class="mid" id="dCap">---°</span></div>
     </div>
     <div class="status">
       <span class="gps" id="dGps"><i class="gdot"></i><span id="dGpsTxt"></span></span>
       <span id="dSpeed">-- km/h</span>
+      <span id="dLeft"></span>
       <span class="clock" id="dClock">--:--:--</span>
     </div>
     <div class="due" id="dDue" hidden></div>
@@ -78,6 +80,9 @@
       <div class="rb-text" id="dThenText"></div>
     </div>
 
+    <!-- โหมดเล่ม: แถวกระดาษเลื่อนเองตามระยะ -->
+    <div class="strip" id="strip" role="list"></div>
+
     <div class="tsd" id="dTsd" hidden>
       <div class="tsd-main"><span class="lbl">TSD</span><span class="tsd-d" id="dTsdDelta">--</span></div>
       <div class="tsd-side"><span id="dTsdSpeed">--</span><span id="dTsdElapsed">--</span></div>
@@ -89,7 +94,7 @@
       <button type="button" id="bSync" data-i18n="nav.sync"></button>
       <button type="button" id="bPlus" class="adj">+10 m</button>
       <button type="button" id="bGps" class="primary"></button>
-      <button type="button" id="bList" data-i18n="nav.list"></button>
+      <button type="button" id="bView"></button>
       <button type="button" id="bMore" data-i18n="nav.more"></button>
     </div>
   </section>
@@ -159,14 +164,6 @@
     <h3 data-i18n="group.title"></h3>
     <p class="note" data-i18n="group.body"></p>
     <div id="gdList" class="choices"></div>
-  </div>
-</dialog>
-
-<!-- ทั้งเล่ม (อ่านล่วงหน้า) -->
-<dialog id="listDlg" class="full">
-  <div class="dlg list-dlg">
-    <div class="dlg-head"><h3 id="ldTitle"></h3><button type="button" class="primary" data-close data-i18n="common.close"></button></div>
-    <div id="ldList" class="rb-list"></div>
   </div>
 </dialog>
 

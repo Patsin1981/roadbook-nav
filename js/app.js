@@ -16,7 +16,7 @@ import { I18N } from './i18n.js';
 import { LAYERS, corridorUrls, capUrls, prefetch, countTiles, MAX_TILES, TILE_CACHE } from './tiles.js';
 
 // ---------- ค่าคงที่ ----------
-const APP_VER = '1.0.0';
+const APP_VER = '1.1.0';
 const RB = window.RB, RBS = window.RBS, L = window.L;
 const K_CFG = 'rbn.cfg.v1', K_CUR = 'rbn.cur', K_STATE = 'rbn.st.';
 const LOG_MAX = 20000;          // จุดเส้นที่วิ่งสูงสุดที่เก็บ
@@ -26,11 +26,14 @@ const END_NEAR_M = 40;          // เหลือระยะถึงปลา
 const GO_FAR_M = 300;           // ห่างจุดเริ่มเกินนี้ แสดงแถบ "นำทางไปจุดเริ่ม"
 const HOLD_MS = 500;
 const GPS_STALE_MS = 5000;      // ไม่มีตำแหน่งใหม่นานกว่านี้ = แสดงว่า GPS ค้าง
+const CAP_MIN_SPEED = 1.5;      // m/s — ช้ากว่านี้ทิศจาก GPS เชื่อไม่ได้ ไม่แสดง CAP
+const CAP_LOOK_M = 40;          // ทิศที่ควรออกจากจุด = ทิศของเส้นช่วง 3..40 m หลังจุด
+const STRIP_BACK_MS = 5000;     // เลื่อนเล่มดูเองแล้ว เด้งกลับจุดปัจจุบันหลังกี่ ms
 const SIM_SPEEDS = [30, 60, 90, 120];
 const DEF = {
   lang: null, theme: 'royal', night: 'off', navDec: 2, alerts: [300, 100, 50], sound: true, vib: true, voice: false,
   map: true, rec: true, offRoute: 40, navAcc: 50, clockOffset: 0, tsdFmt: 's', partial: 'point', hold: true,
-  navApp: 'gmaps', layer: 'osm', simSpeed: 60
+  navApp: 'gmaps', layer: 'osm', simSpeed: 60, view: 'box'
 };
 const THEMES = { royal: { mark: '#4169E1', night: '#5A7DC7', ink: '#000' }, sun: { mark: '#FFE14D', night: '#E0B400', ink: '#000' } };
 const TYPE_LBL = { SVCIN: 'Service IN', SVCOUT: 'Service OUT', PFIN: 'Parc fermé IN', PFOUT: 'Parc fermé OUT', RGIN: 'Regroup IN', RGOUT: 'Regroup OUT' };
@@ -95,6 +98,7 @@ function applyLook() {
   root.setProperty('--mark', th.mark); root.setProperty('--nightMark', th.night);
   document.body.classList.toggle('night', isNight());
   document.body.classList.toggle('nomap', !CFG.map);
+  document.body.classList.toggle('view-strip', CFG.view === 'strip');
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', isNight() ? '#000000' : th.mark);
 }
 
@@ -501,6 +505,10 @@ function onFix(pos) {
   const c = pos.coords, ts = pos.timestamp || Date.now(), prev = N.fix;
   const spd = c.speed != null && c.speed >= 0 ? c.speed : (prev ? RB.hav([prev.lat, prev.lon], [c.latitude, c.longitude]) / Math.max(0.5, (ts - prev.t) / 1000) : 0);
   N.fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, spd, t: ts, sim: !!pos.sim }; N.gpsErr = null;
+  // CAP: ทิศที่รถวิ่ง ใช้ heading ของ GPS ถ้ามี ไม่งั้นคำนวณจากตำแหน่งก่อนหน้า (เฉพาะตอนเคลื่อนที่)
+  if (spd < CAP_MIN_SPEED) N.cap = null;
+  else if (c.heading != null && isFinite(c.heading)) N.cap = c.heading;
+  else if (prev && RB.hav([prev.lat, prev.lon], [c.latitude, c.longitude]) >= 5) N.cap = RB.bearing([prev.lat, prev.lon], [c.latitude, c.longitude]);
   if (CFG.rec && !pos.sim && c.accuracy <= CFG.navAcc) {
     const last = LOG[LOG.length - 1];
     if (!last || RB.hav([last[0], last[1]], [c.latitude, c.longitude]) >= LOG_GAP_M) {
@@ -536,7 +544,8 @@ function checkAlerts() {
       if (wl && (close || i === 0)) setTimeout(() => beep(1900, wl), lvl * 220 + 180);
       if (CFG.vib && navigator.vibrate) navigator.vibrate(lvl === 3 ? [200, 80, 200, 80, 200] : lvl === 2 ? [150, 80, 150] : [150]);
       if (CFG.voice) say(s.next, close ? null : th);
-      const box = $('dNext'); box.classList.remove('flash'); void box.offsetWidth; if (close) box.classList.add('flash');
+      const box = CFG.view === 'strip' ? document.querySelector('#strip .sr.next') : $('dNext');
+      if (box) { box.classList.remove('flash'); void box.offsetWidth; if (close) box.classList.add('flash'); }
       break;
     }
   }
@@ -686,6 +695,11 @@ function renderNav() {
   else if (Date.now() - N.fix.t > GPS_STALE_MS || N.gpsErr) { gt.textContent = t('gps.stale', { s: Math.round((Date.now() - N.fix.t) / 1000) }); g.className = 'gps bad'; }
   else { gt.textContent = 'GPS ±' + Math.round(N.fix.acc) + ' m'; g.className = 'gps ' + (N.fix.acc > 20 ? 'wait' : 'ok'); }
   $('dSpeed').textContent = N.fix && active() ? Math.round(N.fix.spd * 3.6) + ' km/h' : '-- km/h';
+  // ระยะเหลือถึงปลายช่วง (นับแบบเดียวกับระยะรวม: รวม + เหลือ = ความยาวช่วง)
+  const stL = stage();
+  $('dLeft').textContent = stL ? t('nav.left', { km: fmtKm(Math.max(0, (K.lenOf(stL) - (s && s.x != null ? s.x : 0)) * K.fac(stL) / 1000), dec) }) : '';
+  $('dCap').textContent = N.cap != null && active() ? fmtCap(N.cap) : '---°';
+  $('bView').textContent = CFG.view === 'strip' ? t('view.box') : t('view.strip');
   // แถบแจ้ง
   const stg = stage(), off = active() && N.match && N.match.offRoute && N.fix;
   let go = null;
@@ -706,11 +720,12 @@ function renderNav() {
   if (!s) {
     boxFill(null, null, { km: 'dNextKm', tulip: 'dNextTulip', text: 'dNextText', in: 'dNextIn' }, true);
     boxFill(null, null, { km: 'dThenKm', tulip: 'dThenTulip', text: 'dThenText' });
-    $('dThen').hidden = true; $('dTsd').hidden = true; return;
+    $('dThen').hidden = true; $('dTsd').hidden = true; renderStrip(null); return;
   }
   boxFill(s.next, s, { km: 'dNextKm', tulip: 'dNextTulip', text: 'dNextText', in: 'dNextIn' }, true);
   boxFill(s.then, s, { km: 'dThenKm', tulip: 'dThenTulip', text: 'dThenText' });
   $('dThen').hidden = !s.then;
+  renderStrip(s);
   renderTsd(s);
 }
 function renderTsd(s) {
@@ -757,23 +772,76 @@ function renderAll() {
   setTimeout(() => map.invalidateSize(), 60);
 }
 
-// ---------- ทั้งเล่ม (ดูล่วงหน้า อ่านอย่างเดียว) ----------
-$('bList').onclick = () => {
-  const st = stage(); if (!st) { toast(t('err.needStage')); return; }
-  const s = navState(), box = $('ldList'); box.replaceChildren();
-  $('ldTitle').textContent = st.name + '  ' + K.kmOf(st).toFixed(2) + ' km';
+// ---------- โหมดเล่ม: แถวกระดาษเลื่อนเองตามระยะ ----------
+function fmtCap(b) { return String(Math.round(((b % 360) + 360) % 360) % 360).padStart(3, '0') + '°'; }
+const capCache = new WeakMap();
+/** ทิศที่ควรออกจากจุด (องศา) จากรูปเส้นทางหลังจุด; null ถ้าเส้นสั้นเกิน */
+function capOut(st, p) {
+  let m = capCache.get(st.points); if (!m) { m = new Map(); capCache.set(st.points, m); }
+  if (!m.has(p.id)) {
+    const cum = K.cumOf(st), L0 = cum[cum.length - 1];
+    const a = RB.pointAt(st.track, cum, Math.min(L0, p.d + 3)), b = RB.pointAt(st.track, cum, Math.min(L0, p.d + CAP_LOOK_M));
+    m.set(p.id, RB.hav(a, b) > 5 ? RB.bearing(a, b) : null);
+  }
+  return m.get(p.id);
+}
+const STRIP = { key: null, rows: [], target: -1, userAt: 0, progUntil: 0 };
+/** สร้างแถวของช่วงนี้ (ทำใหม่เมื่อเปลี่ยนช่วง / ภาษา / จอกลางคืน) */
+function buildStrip(st, s) {
+  const box = $('strip'); box.replaceChildren(); STRIP.rows = []; STRIP.target = -1;
+  if (!st) return;
+  if (!s.ps.length) { box.append(h('p', { class: 'note' }, t('list.empty'))); return; }
+  const L0 = K.lenOf(st), ink = isNight() ? '#fff' : '#000';
   let prev = 0;
   s.ps.forEach((p, i) => {
-    const km = p.d * s.f / 1000, ins = instr(p), passed = s.x != null && p.d <= s.x + 5, isNext = s.next === p;
-    box.append(h('div', { class: 'rb-row' + (p.type === 'DANGER' ? ' danger' : '') + (RB.isControl(p) ? ' ctrl' : '') + (passed ? ' passed' : '') + (isNext ? ' next' : '') },
-      h('div', { class: 'rb-k' }, h('span', { class: 'rb-no' }, '#' + (i + 1)), h('span', { class: 'rb-tot' }, fmtKm(km)), h('span', { class: 'rb-par' }, fmtKm(km - prev))),
-      svgEl(tulip(p, { size: 60, ink: isNight() && !isNext ? '#fff' : '#000' }), 'rb-tulip'),
-      h('div', { class: 'rb-text' }, ...tagEls(p), p.place ? h('b', null, p.place) : '', ins.main ? h('span', null, ins.main) : '', ins.sub ? h('span', { class: 'en' }, ins.sub) : '', p.note ? h('span', { class: 'en' }, p.note) : '', symsEl(p, 26) || '')));
+    const km = p.d * s.f / 1000, ins = instr(p), cap = capOut(st, p), inEl = h('span', { class: 'sr-in' });
+    const el = h('div', { class: 'sr' + (RB.warnOf(p) ? ' danger' : '') + (RB.isControl(p) ? ' ctrl' : ''), role: 'listitem' },
+      h('div', { class: 'sr-k' }, inEl, h('span', { class: 'sr-tot' }, fmtKm(km)),
+        h('span', { class: 'sr-par' }, '↓' + fmtKm(km - prev), h('i', null, '#' + (i + 1))),
+        h('span', { class: 'sr-left' }, t('strip.left', { km: fmtKm(Math.max(0, (L0 - p.d) * s.f / 1000), 2) }))),
+      svgEl(tulip(p, { size: 64, ink }), 'sr-tu'),
+      h('div', { class: 'sr-tx' }, ...tagEls(p), p.place ? h('b', null, p.place) : '', ins.main ? h('span', null, ins.main) : '',
+        ins.sub ? h('span', { class: 'en' }, ins.sub) : '', p.note ? h('span', { class: 'en' }, p.note) : '', symsEl(p, 26) || '',
+        cap != null && p.type !== 'FINISH' ? h('span', { class: 'sr-cap' }, fmtCap(cap)) : ''));
+    box.append(el); STRIP.rows.push({ p, el, inEl });
     prev = km;
   });
-  if (!s.ps.length) box.append(h('p', { class: 'note' }, t('list.empty')));
-  $('listDlg').showModal();
-  const n = box.querySelector('.next'); if (n) n.scrollIntoView({ block: 'center' });
+}
+/** อัปเดตแถว: ผ่านแล้ว / ถัดไป / ระยะถึงจุด แล้วเลื่อนให้แถวที่เพิ่งผ่านอยู่บนสุด */
+function renderStrip(s) {
+  if (CFG.view !== 'strip') return;
+  const st = s ? s.st : null, key = st ? st.id + '|' + LANG + '|' + isNight() + '|' + st.points.length : null;
+  if (key !== STRIP.key) { STRIP.key = key; buildStrip(st, s); }
+  if (!st) return;
+  let nextIdx = -1;
+  STRIP.rows.forEach((r, i) => {
+    const passed = s.x != null && r.p.d <= s.x + 5, isNext = r.p === s.next;
+    r.el.classList.toggle('passed', passed); r.el.classList.toggle('next', isNext);
+    if (isNext) {
+      nextIdx = i;
+      const dist = s.x == null ? null : (r.p.d - s.x) * s.f;
+      r.inEl.textContent = dist == null ? '' : t('strip.in', { d: fmtDist(Math.max(0, Math.round(dist / 10) * 10)) });
+    } else if (r.inEl.textContent) r.inEl.textContent = '';
+  });
+  const target = nextIdx < 0 ? (s.x != null ? STRIP.rows.length - 1 : 0) : Math.max(0, nextIdx - 1);
+  if (Date.now() - STRIP.userAt > STRIP_BACK_MS && (target !== STRIP.target || $('strip').dataset.drift === '1')) scrollStripTo(target);
+}
+function scrollStripTo(i) {
+  const r = STRIP.rows[i]; if (!r) return;
+  STRIP.target = i; STRIP.progUntil = Date.now() + 400; $('strip').dataset.drift = '0';
+  $('strip').scrollTop = r.el.offsetTop;
+}
+// นิ้วปัด / รีโมตเลื่อนเล่มเอง: ไม่ดึงกลับจนกว่าจะปล่อยไว้ 5 วินาที
+$('strip').addEventListener('scroll', () => { if (Date.now() > STRIP.progUntil) { STRIP.userAt = Date.now(); $('strip').dataset.drift = '1'; } }, { passive: true });
+setInterval(() => { if (CFG.view === 'strip' && BOOK && $('strip').dataset.drift === '1' && Date.now() - STRIP.userAt > STRIP_BACK_MS) renderNav(); }, 1000);
+function stripStep(dir) {
+  const box = $('strip'), r = STRIP.rows[0]; if (!r) return;
+  STRIP.userAt = Date.now(); box.dataset.drift = '1';
+  box.scrollBy({ top: dir * r.el.offsetHeight, behavior: 'smooth' });
+}
+$('bView').onclick = () => {
+  CFG.view = CFG.view === 'strip' ? 'box' : 'strip'; saveCfg(); STRIP.key = null;
+  renderAll(); toast(CFG.view === 'strip' ? t('view.toStrip') : t('view.toBox'), 1800);
 };
 
 // ---------- จำลองการวิ่ง ----------
@@ -867,6 +935,7 @@ function renderSettings() {
   const body = $('setBody'); body.replaceChildren(
     grp(t('set.general'), [
       row(t('set.lang'), h('div', { class: 'seg', role: 'group' }, Object.keys(I18N).map((k) => h('button', { type: 'button', 'aria-pressed': String(k === LANG), onclick: () => { setLang(k); renderSettings(); } }, I18N[k]._name)))),
+      row(t('set.view'), seg('view', [['box', t('view.boxName')], ['strip', t('view.stripName')]])),
       row(t('set.theme'), seg('theme', [['royal', t('theme.royal')], ['sun', t('theme.sun')]])),
       row(t('more.night'), seg('night', [['off', t('night.off')], ['on', t('night.on')], ['auto', t('night.auto')]])),
       row(t('set.navDec'), seg('navDec', [[2, '0.00'], [3, '0.000']]))
@@ -910,7 +979,8 @@ function setClock(v) {
 function cfgChanged(k) {
   if (k === 'layer') setLayer(CFG.layer);
   if ((k === 'offRoute' || k === 'navAcc') && N.matcher) { N.matcher.maxOff = CFG.offRoute; N.matcher.maxAcc = CFG.navAcc; }
-  if (k === 'map') setTimeout(() => map.invalidateSize(), 60);
+  if (k === 'map' || k === 'view') setTimeout(() => map.invalidateSize(), 60);
+  if (k === 'view') { STRIP.key = null; applyLook(); renderAll(); }
   if (k === 'alerts') N.alerted = {};
   applyLook(); renderNav();
 }
@@ -968,11 +1038,15 @@ $('bResume').onclick = () => {
 $('bResumeNo').onclick = () => { $('resume').hidden = true; ST.wasOn = false; saveState(); };
 
 // ---------- รีโมต Bluetooth / คีย์บอร์ด ----------
-// ↑ → PageUp + : +10 m   ↓ ← PageDown − : −10 m   S / Enter : Sync จุด   Z : ตั้งศูนย์ช่วง
+// โหมดกล่อง: ↑ → PageUp + : +10 m   ↓ ← PageDown − : −10 m
+// โหมดเล่ม:  ↑ ↓ PageUp PageDown : เลื่อนเล่ม   → + : +10 m   ← − : −10 m
+// ทั้งสองโหมด: S / Enter : Sync จุด   Z : ตั้งศูนย์ช่วง
 document.addEventListener('keydown', (e) => {
   if (!BOOK || topDialog() || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
-  const k = e.key;
-  if (['ArrowUp', 'ArrowRight', 'PageUp', '+', '='].includes(k)) { nudge(10); flashKey('bPlus'); }
+  const k = e.key, strip = CFG.view === 'strip';
+  if (strip && ['ArrowUp', 'PageUp'].includes(k)) stripStep(-1);
+  else if (strip && ['ArrowDown', 'PageDown'].includes(k)) stripStep(1);
+  else if (['ArrowUp', 'ArrowRight', 'PageUp', '+', '='].includes(k)) { nudge(10); flashKey('bPlus'); }
   else if (['ArrowDown', 'ArrowLeft', 'PageDown', '-', '_'].includes(k)) { nudge(-10); flashKey('bMinus'); }
   else if (k === 's' || k === 'S' || k === 'Enter') { syncPoint(); flashKey('bSync'); }
   else if (k === 'z' || k === 'Z') { $('partialCell').dispatchEvent(new MouseEvent('click', { detail: 0 })); }
