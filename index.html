@@ -1,0 +1,221 @@
+<!doctype html>
+<!--
+  Rally Roadbook Nav — แอปนำทาง roadbook สำหรับผู้เข้าแข่ง (แยกจาก Rally Roadbook ตัวทำเล่ม)
+  Author: Patsin · 2026-11-29
+  วิธีรัน: เปิดผ่าน https (GitHub Pages) หรือ `python3 -m http.server` แล้วเข้า http://localhost:8000/
+-->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4169E1">
+<title>Rally Roadbook Nav</title>
+<meta name="description" content="นำทาง roadbook แรลลี่ / TSD ด้วย GPS มือถือ เปิดไฟล์จากผู้จัดงานแล้ววิ่งได้เลย">
+<meta property="og:title" content="Rally Roadbook Nav">
+<meta property="og:description" content="นำทาง roadbook แรลลี่ / TSD ด้วย GPS มือถือ เปิดไฟล์จากผู้จัดงานแล้ววิ่งได้เลย">
+<meta property="og:image" content="https://patsin1981.github.io/roadbook-nav/icons/icon-512.png">
+<meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RB Nav">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/nav.css">
+</head>
+<body class="no-book">
+
+<!-- แถบบน: ปุ่มเลือกช่วง (ใหญ่ แตะง่าย) + ตั้งค่า -->
+<header class="bar">
+  <button id="bStage" class="stage-btn" type="button">
+    <span class="stage-kind" id="hKind"></span>
+    <span class="stage-name" id="hName"></span>
+    <span class="stage-km" id="hKm"></span>
+    <svg class="caret" viewBox="0 0 12 8" width="14" height="10" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+  </button>
+  <button id="bSet" class="gear" type="button" data-i18n-aria="set.title">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+  </button>
+</header>
+
+<main>
+  <!-- หน้าปัดนำทาง -->
+  <section id="dash" class="dash">
+    <div class="trip">
+      <button type="button" class="trip-cell total" id="totalCell">
+        <span class="lbl" data-i18n="nav.total"></span><span class="big" id="dTotal">--.--</span>
+      </button>
+      <button type="button" class="trip-cell partial" id="partialCell">
+        <span class="lbl" data-i18n="nav.partial"></span><span class="mid" id="dPartial">-.--</span>
+      </button>
+    </div>
+    <div class="status">
+      <span class="gps" id="dGps"><i class="gdot"></i><span id="dGpsTxt"></span></span>
+      <span id="dSpeed">-- km/h</span>
+      <span class="clock" id="dClock">--:--:--</span>
+    </div>
+    <div class="due" id="dDue" hidden></div>
+
+    <div class="banner sim" id="bnSim" hidden>
+      <span id="bnSimTxt"></span>
+      <button type="button" id="bSimSpeed"></button>
+      <button type="button" id="bSimStop" class="primary" data-i18n="sim.stop"></button>
+    </div>
+    <div class="banner off" id="bnOff" hidden><span data-i18n="nav.offroute"></span> <b id="bnOffM"></b></div>
+    <div class="banner go" id="bnGo" hidden><span id="bnGoTxt"></span><button type="button" id="bGo" class="primary" data-i18n="go.start"></button></div>
+    <div class="banner next" id="bnEnd" hidden><span id="bnEndTxt"></span><button type="button" id="bEndGo" class="primary" data-i18n="end.go"></button></div>
+    <div class="banner next" id="bnOther" hidden><span id="bnOtherTxt"></span><button type="button" id="bOtherGo" class="primary" data-i18n="other.go"></button></div>
+
+    <div class="rb-box next" id="dNext">
+      <div class="rb-km"><span class="to" id="dNextIn">--</span><span class="at" id="dNextKm"></span></div>
+      <div class="rb-tulip" id="dNextTulip"></div>
+      <div class="rb-text" id="dNextText"></div>
+    </div>
+    <div class="rb-box then" id="dThen">
+      <div class="rb-km"><span class="at" id="dThenKm"></span></div>
+      <div class="rb-tulip" id="dThenTulip"></div>
+      <div class="rb-text" id="dThenText"></div>
+    </div>
+
+    <div class="tsd" id="dTsd" hidden>
+      <div class="tsd-main"><span class="lbl">TSD</span><span class="tsd-d" id="dTsdDelta">--</span></div>
+      <div class="tsd-side"><span id="dTsdSpeed">--</span><span id="dTsdElapsed">--</span></div>
+      <button type="button" id="bTsd"></button>
+    </div>
+
+    <div class="ctl">
+      <button type="button" id="bMinus" class="adj">−10 m</button>
+      <button type="button" id="bSync" data-i18n="nav.sync"></button>
+      <button type="button" id="bPlus" class="adj">+10 m</button>
+      <button type="button" id="bGps" class="primary"></button>
+      <button type="button" id="bList" data-i18n="nav.list"></button>
+      <button type="button" id="bMore" data-i18n="nav.more"></button>
+    </div>
+  </section>
+
+  <section id="mapWrap">
+    <div id="map"></div>
+    <div class="fabs">
+      <button type="button" class="fab" id="fLayer"></button>
+      <button type="button" class="fab" id="fFit" data-i18n="fab.fit"></button>
+      <button type="button" class="fab" id="fFollow" aria-pressed="true" data-i18n="fab.follow"></button>
+    </div>
+  </section>
+</main>
+
+<!-- หน้าคลังไฟล์ / หน้าแรก -->
+<section id="home" class="home" hidden>
+  <div class="home-in">
+    <div class="home-head">
+      <img src="icons/icon-192.png" alt="" width="56" height="56">
+      <div><h1>Rally Roadbook Nav</h1><p class="sub" data-i18n="home.sub"></p></div>
+      <button type="button" id="hClose" class="primary" data-i18n="common.close" hidden></button>
+    </div>
+    <label class="btn big primary" id="hOpen"><span data-i18n="home.open"></span>
+      <input type="file" id="inFile" accept=".json,.gpx,.kml,.kmz,application/json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/xml,application/xml,application/octet-stream" hidden>
+    </label>
+    <p class="note" data-i18n="home.openNote"></p>
+    <button type="button" class="big" id="hDemo" hidden data-i18n="home.demo"></button>
+
+    <h2 data-i18n="home.saved"></h2>
+    <div id="hList" class="lib"></div>
+
+    <h2 data-i18n="home.howTitle"></h2>
+    <ol class="how">
+      <li data-i18n="home.how1"></li>
+      <li data-i18n="home.how2"></li>
+      <li data-i18n="home.how3"></li>
+      <li data-i18n="home.how4"></li>
+    </ol>
+    <h2 data-i18n="home.tipsTitle"></h2>
+    <ul class="tips">
+      <li data-i18n="home.tip1"></li>
+      <li data-i18n="home.tip2"></li>
+      <li data-i18n="home.tip3"></li>
+      <li data-i18n="home.tip4"></li>
+    </ul>
+    <button type="button" id="hInstall" class="big" hidden data-i18n="home.install"></button>
+    <div class="home-foot"><button type="button" id="hLang"></button><span id="hVer"></span></div>
+  </div>
+</section>
+
+<!-- เลือกช่วง -->
+<dialog id="stageDlg" class="sheet full">
+  <div class="dlg">
+    <div class="dlg-head"><div><h3 id="sdTitle"></h3><span class="sub" id="sdSub"></span></div><button type="button" class="primary" data-close data-i18n="common.close"></button></div>
+    <button type="button" id="sdGroup" class="group-btn" hidden></button>
+    <div id="sdList" class="stage-list"></div>
+    <div class="dlg-foot">
+      <button type="button" id="sdTiles" data-i18n="tiles.btn"></button>
+      <button type="button" id="sdHome" data-i18n="stage.files"></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- เลือกกลุ่ม (เล่ม) -->
+<dialog id="groupDlg" class="sheet">
+  <div class="dlg">
+    <h3 data-i18n="group.title"></h3>
+    <p class="note" data-i18n="group.body"></p>
+    <div id="gdList" class="choices"></div>
+  </div>
+</dialog>
+
+<!-- ทั้งเล่ม (อ่านล่วงหน้า) -->
+<dialog id="listDlg" class="full">
+  <div class="dlg list-dlg">
+    <div class="dlg-head"><h3 id="ldTitle"></h3><button type="button" class="primary" data-close data-i18n="common.close"></button></div>
+    <div id="ldList" class="rb-list"></div>
+  </div>
+</dialog>
+
+<!-- เพิ่มเติม -->
+<dialog id="moreDlg" class="sheet">
+  <div class="dlg">
+    <div class="dlg-head"><h3 data-i18n="more.title"></h3><button type="button" class="primary" data-close data-i18n="common.close"></button></div>
+    <div class="toggles" id="moreToggles"></div>
+    <div class="row2">
+      <button type="button" id="oSim" data-i18n="sim.start"></button>
+      <button type="button" id="oKm" data-i18n="more.setKm"></button>
+      <button type="button" id="oOffReset" data-i18n="more.offReset"></button>
+      <button type="button" id="oTsdReset" data-i18n="more.tsdReset"></button>
+      <button type="button" id="oLog" data-i18n="more.log"></button>
+      <button type="button" id="oLogClear" data-i18n="more.logClear"></button>
+    </div>
+    <button type="button" id="oSet" data-i18n="set.open"></button>
+  </div>
+</dialog>
+
+<!-- ตั้งค่า -->
+<dialog id="setDlg" class="full">
+  <div class="dlg">
+    <div class="dlg-head"><h3 data-i18n="set.title"></h3><button type="button" class="primary" data-close data-i18n="common.close"></button></div>
+    <div id="setBody"></div>
+  </div>
+</dialog>
+
+<!-- กล่องถาม (แทน confirm / prompt ของ browser) -->
+<dialog id="askDlg" class="ask">
+  <form method="dialog" class="dlg" id="askForm">
+    <h3 id="askTitle"></h3>
+    <p id="askBody"></p>
+    <label class="field" id="askField" hidden><span id="askLbl"></span><input id="askIn" autocomplete="off"></label>
+    <div class="dlg-foot"><button type="button" id="askNo"></button><span class="spacer"></span><button type="submit" id="askOk" class="primary"></button></div>
+  </form>
+</dialog>
+
+<!-- แตะเพื่อนำทางต่อ (หลังปิดแอปกลางทาง) -->
+<div id="resume" class="resume" hidden>
+  <button type="button" id="bResume" class="primary big"></button>
+  <button type="button" id="bResumeNo" data-i18n="resume.no"></button>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/core.js"></script>
+<script src="js/symbols.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# ดึง core.js / symbols.js ล่าสุดจาก repo Roadbook (แอปทำเล่ม) มาใช้ในแอปนำทาง
+# กดเองเท่านั้น: Actions > Sync core from Roadbook > Run workflow
+# (ไม่ตั้งเวลาอัตโนมัติ กันโค้ดที่ยังไม่ได้ทดสอบหลุดไปถึงผู้ใช้ระหว่างงานแข่ง)
+# ถ้ามีการเปลี่ยน จะเลื่อนเวอร์ชัน (เลขท้าย) ใน sw.js และ js/app.js ให้ด้วย มือถือจะขึ้น "มีเวอร์ชันใหม่"
+name: Sync core from Roadbook
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch core.js and symbols.js
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Patsin1981/Roadbook/main/core.js -o js/core.js
+          curl -fsSL https://raw.githubusercontent.com/Patsin1981/Roadbook/main/symbols.js -o js/symbols.js
+      - name: Bump version and commit if changed
+        run: |
+          if git diff --quiet; then echo "core.js / symbols.js ไม่เปลี่ยน"; exit 0; fi
+          python3 - <<'EOF'
+          import re
+          def bump(path, pat):
+              s = open(path, encoding='utf-8').read()
+              m = re.search(pat, s)
+              a, b, c = m.group(2).split('.')
+              new = f"{a}.{b}.{int(c) + 1}"
+              s = s[:m.start(2)] + new + s[m.end(2):]
+              open(path, 'w', encoding='utf-8').write(s)
+              print(path, '->', new)
+          bump('sw.js', r"(const VER = ')([\d.]+)(')")
+          bump('js/app.js', r"(const APP_VER = ')([\d.]+)(')")
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Sync core.js / symbols.js from Roadbook"
+          git push
