@@ -16,7 +16,7 @@ import { I18N } from './i18n.js';
 import { LAYERS, corridorUrls, capUrls, prefetch, countTiles, MAX_TILES, TILE_CACHE } from './tiles.js';
 
 // ---------- ค่าคงที่ ----------
-const APP_VER = '1.1.1';
+const APP_VER = '1.1.2';
 const RB = window.RB, RBS = window.RBS, L = window.L;
 const K_CFG = 'rbn.cfg.v1', K_CUR = 'rbn.cur', K_STATE = 'rbn.st.';
 const LOG_MAX = 20000;          // จุดเส้นที่วิ่งสูงสุดที่เก็บ
@@ -441,6 +441,9 @@ function renderInstall() {
   $('hInstallBox').hidden = done || IN_APP;
   $('hInstall').hidden = !installEvt;
   $('hInstallHint').textContent = installEvt ? '' : IS_IOS ? t('install.ios') : t('install.manual');
+  // มือถือจีนบล็อกไอคอน / การเปิดแอปจากไอคอน ถ้าไม่ให้สิทธิ์ Chrome (เจอจริงบน Xiaomi)
+  $('hInstallOem').hidden = !IS_ANDROID;
+  $('hInstallOem').textContent = t('install.xiaomi');
 }
 $('hInstall').onclick = installApp;
 $('hOpenChrome').onclick = openInChrome;
