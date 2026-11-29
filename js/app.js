@@ -16,7 +16,7 @@ import { I18N } from './i18n.js';
 import { LAYERS, corridorUrls, capUrls, prefetch, countTiles, MAX_TILES, TILE_CACHE } from './tiles.js';
 
 // ---------- ค่าคงที่ ----------
-const APP_VER = '1.1.0';
+const APP_VER = '1.1.1';
 const RB = window.RB, RBS = window.RBS, L = window.L;
 const K_CFG = 'rbn.cfg.v1', K_CUR = 'rbn.cur', K_STATE = 'rbn.st.';
 const LOG_MAX = 20000;          // จุดเส้นที่วิ่งสูงสุดที่เก็บ
@@ -405,9 +405,45 @@ $('hDemo').onclick = async () => {
   const ok = await ask({ title: t('demo.title'), body: t('demo.body'), ok: t('sim.start') });
   if (ok) startSim();
 };
+// ---------- ติดตั้งเป็นแอป ----------
+// เบราว์เซอร์ในแอป LINE / Facebook / Instagram ติดตั้งเว็บเป็นแอปไม่ได้ ต้องพาไปเปิดใน Chrome
+const UA = navigator.userAgent || '';
+const IN_APP = /\bLine\/|FBAN|FBAV|FB_IAB|FBIOS|Instagram|MicroMessenger|BytedanceWebview|musical_ly|; wv\)/i.test(UA);
+const IS_IOS = /iPhone|iPad|iPod/i.test(UA);
+const IS_ANDROID = /Android/i.test(UA);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let installEvt = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('hInstall').hidden = false; });
-$('hInstall').onclick = () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('hInstall').hidden = true; } };
+// ไม่เรียก preventDefault: ให้ Chrome แสดงแถบ "ติดตั้ง" ของตัวเองได้ด้วย และเก็บ event ไว้ให้ปุ่มของแอปใช้ซ้ำ
+window.addEventListener('beforeinstallprompt', (e) => { installEvt = e; renderInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); toast(t('install.done'), 4000); });
+/** เปิดหน้านี้ใน Chrome (ออกจากเบราว์เซอร์ในแอป) */
+function openInChrome() {
+  const url = location.origin + location.pathname;
+  if (/\bLine\//i.test(UA)) { location.href = url + '?openExternalBrowser=1'; return; } // LINE รองรับเปิดเบราว์เซอร์นอกเอง
+  if (IS_ANDROID) { location.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end'; return; }
+  ask({ title: t('inapp.title'), body: t('inapp.ios'), ok: t('common.ok'), cancel: t('common.close') });
+}
+/** กดติดตั้ง: ใช้หน้าต่างติดตั้งของ Chrome ถ้ามี ไม่งั้นบอกวิธีกดเอง */
+async function installApp() {
+  if (IN_APP) { openInChrome(); return; }
+  if (installEvt) {
+    const ev = installEvt; installEvt = null;
+    ev.prompt();
+    try { const r = await ev.userChoice; if (r && r.outcome !== 'accepted') toast(t('install.later'), 4000); } catch (e) { /* ignore */ }
+    renderInstall(); return;
+  }
+  ask({ title: t('home.install'), body: IS_IOS ? t('install.ios') : t('install.manual'), ok: t('common.ok'), cancel: t('common.close') });
+}
+/** ปุ่ม / คำแนะนำติดตั้งในหน้าแรก */
+function renderInstall() {
+  const done = standalone();
+  $('hInApp').hidden = !IN_APP;
+  $('hInstallBox').hidden = done || IN_APP;
+  $('hInstall').hidden = !installEvt;
+  $('hInstallHint').textContent = installEvt ? '' : IS_IOS ? t('install.ios') : t('install.manual');
+}
+$('hInstall').onclick = installApp;
+$('hOpenChrome').onclick = openInChrome;
 
 /** เปิด roadbook จากลิงก์ (?rb=events/xxx.json) — ผู้จัดส่งลิงก์เดียว */
 async function openUrl(url) {
@@ -962,6 +998,7 @@ function renderSettings() {
     grp(t('set.remote'), [h('p', { class: 'note' }, t('set.remoteNote'))]),
     grp(t('set.about'), [
       h('div', { class: 'kv' }, h('span', null, t('set.version')), h('b', null, APP_VER)),
+      standalone() ? '' : h('button', { type: 'button', class: 'primary', onclick: () => { $('setDlg').close(); installApp(); } }, IN_APP ? t('inapp.btn') : t('home.install')),
       h('button', { type: 'button', onclick: checkUpdate }, t('set.checkUpdate')),
       h('p', { class: 'note', id: 'sUpd', role: 'status' }),
       h('button', { type: 'button', onclick: resetSettings }, t('set.reset'))
@@ -1111,7 +1148,8 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
 
 // ---------- เริ่มแอป ----------
 async function init() {
-  applyI18n(); applyLook();
+  applyI18n(); applyLook(); renderInstall();
+  if (IN_APP) setTimeout(() => toast(t('inapp.toast'), 9000, openInChrome), 1500);
   $('fLayer').textContent = curLayer === 'sat' ? t('fab.map') : t('fab.sat');
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const rbUrl = Q.get('rb'), shared = Q.get('shared') === '1';
