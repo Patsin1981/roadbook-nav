@@ -61,12 +61,16 @@ LINE จะเปิดใน Chrome ทันที (เบราว์เซ�
 | events/ | ไฟล์ roadbook สำหรับลิงก์ `?rb=` และ `demo.json` |
 | .github/workflows/sync-core.yml | ปุ่มดึง core.js / symbols.js ล่าสุดจาก Roadbook |
 
-## โฮสต์บน Cloudflare Pages (ใช้กับ repo แบบ private ได้)
+## โฮสต์บน Cloudflare (ใช้กับ repo แบบ private ได้)
 
-1. Cloudflare > Workers & Pages > Create > Pages > Connect to Git > เลือก repo นี้
-2. Framework preset: None · Build command: เว้นว่าง · Build output directory: `/`
-3. ทุกครั้งที่ push เข้า `main` Cloudflare จะเอาขึ้นเว็บให้เอง (แผนฟรี 500 ครั้ง/เดือน)
-4. ไฟล์ `_headers` ตั้งให้ `sw.js` / หน้าแรก / manifest ไม่ค้าง cache และเสิร์ฟ `.well-known/assetlinks.json` ถูกชนิด
+ตอนนี้แอปอยู่ที่ https://rbnav.patsinlive.workers.dev/ (Cloudflare Workers, project `rbnav`)
+
+1. Cloudflare > Workers & Pages > Create > Import an existing Git repository > เลือก repo นี้
+2. Build command: เว้นว่าง · Deploy command: `npx wrangler deploy` (ค่าตั้งต้น)
+3. ทุกครั้งที่ push เข้า `main` Cloudflare จะเอาขึ้นเว็บให้เอง
+4. `wrangler.jsonc` บอกว่าเอาทั้งโฟลเดอร์ขึ้นเป็นไฟล์เว็บ ส่วน `.assetsignore` กันไฟล์ที่ไม่ควรเปิดให้คนอื่นเห็น (README, .github ฯลฯ)
+5. `_headers` ตั้งให้ `sw.js` / หน้าแรก / manifest ไม่ค้าง cache และเสิร์ฟ `.well-known/assetlinks.json` ถูกชนิด
+6. Cloudflare ส่ง `/index.html` ต่อไปที่ `/` เอง — ในโค้ดให้อ้างหน้าแอปเป็น `./` เสมอ ห้ามใช้ `index.html`
 
 ## เอาขึ้น GitHub Pages (แบบเดิม ใช้ได้เฉพาะ repo Public)
 

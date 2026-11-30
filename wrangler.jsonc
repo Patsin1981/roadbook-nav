@@ -1,0 +1,9 @@
+// Cloudflare Workers: เอาทั้งโฟลเดอร์นี้ขึ้นเป็นเว็บแบบไฟล์ล้วน (ไม่มีโค้ดฝั่ง server)
+// ไฟล์ที่ไม่เอาขึ้นอยู่ใน .assetsignore
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rbnav",
+  "compatibility_date": "2026-11-27",
+  "observability": { "enabled": true },
+  "assets": { "directory": "." }
+}

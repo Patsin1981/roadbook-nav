@@ -4,12 +4,12 @@
   ข้อควรระวัง: อยู่ origin เดียวกับแอปทำเล่ม (patsin1981.github.io) จึงลบเฉพาะ cache ที่ขึ้นต้น rbn- ของตัวเอง
   Author: Patsin · 2026-11-29
 */
-const VER = '1.2.0';
+const VER = '1.2.1';
 const SHELL_CACHE = 'rbn-' + VER;
 const SHARE_CACHE = 'rbn-share';
 const TILES = 'rb-tiles';      // ใช้ร่วมกับแอปทำเล่ม
 const TILE_MAX = 6000;       // เท่ากับแอปทำเล่ม (ใช้ cache ร่วมกัน)
-const SHELL = ['./', 'index.html', 'css/nav.css', 'js/app.js', 'js/store.js', 'js/roadbook.js', 'js/tiles.js', 'js/i18n.js', 'js/core.js', 'js/symbols.js',
+const SHELL = ['./', 'css/nav.css', 'js/app.js', 'js/store.js', 'js/roadbook.js', 'js/tiles.js', 'js/i18n.js', 'js/core.js', 'js/symbols.js',
   'manifest.webmanifest', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png', 'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png',
   'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2',
@@ -18,6 +18,10 @@ const SHELL = ['./', 'index.html', 'css/nav.css', 'js/app.js', 'js/store.js', 'j
 /** โหลดไฟล์แอปทั้งหมดเก็บใน cache (cache: reload = ข้าม HTTP cache ของ GitHub Pages) */
 function fillShell() {
   return caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))));
+}
+/** response ที่ผ่าน redirect มา ใช้ตอบการเปิดหน้าไม่ได้ (Chrome ปฏิเสธ) — สร้างใหม่ให้เป็นของตรง */
+function plain(res) {
+  return res && res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
 }
 self.addEventListener('install', (e) => { e.waitUntil(fillShell()); });
 self.addEventListener('activate', (e) => {
@@ -46,7 +50,7 @@ self.addEventListener('fetch', (e) => {
       const files = fd.getAll('file').filter((f) => f && f.size);
       return caches.open(SHARE_CACHE).then((c) => Promise.all(files.map((f, i) => c.put('./share-in/' + i,
         new Response(f, { headers: { 'x-name': encodeURIComponent(f.name || ('shared-' + i)), 'content-type': f.type || 'application/octet-stream' } })))));
-    }).catch(() => {}).then(() => Response.redirect('./index.html?shared=1', 303)));
+    }).catch(() => {}).then(() => Response.redirect('./?shared=1', 303)));
     return;
   }
   if (req.method !== 'GET') return;
@@ -68,8 +72,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // ไฟล์แอป: cache ก่อน (เปิดได้ทันทีแม้ไม่มีเน็ต); ไม่มีใน cache → โหลดแล้วเก็บ (ซ่อมตัวเองถ้า cache ถูกลบ)
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+  // (โฮสต์ใหม่ส่ง /index.html ต่อไป / เอง จึงใช้ ./ เป็นหน้าแอปตัวเดียว)
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => (hit && !hit.redirected ? hit : fetch(req).then((res) => {
+    res = plain(res);
     if (res.ok) { const cp = res.clone(); caches.open(SHELL_CACHE).then((c) => c.put(req, cp)); }
     return res;
-  }).catch(() => (req.mode === 'navigate' ? caches.match('index.html', { ignoreSearch: true }).then((h) => h || Response.error()) : Response.error()))));
+  }))).catch(() => (req.mode === 'navigate' ? caches.match('./').then((h) => h || Response.error()) : Response.error())));
 });
