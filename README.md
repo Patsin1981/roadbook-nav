@@ -61,7 +61,14 @@ LINE จะเปิดใน Chrome ทันที (เบราว์เซ�
 | events/ | ไฟล์ roadbook สำหรับลิงก์ `?rb=` และ `demo.json` |
 | .github/workflows/sync-core.yml | ปุ่มดึง core.js / symbols.js ล่าสุดจาก Roadbook |
 
-## เอาขึ้น GitHub Pages
+## โฮสต์บน Cloudflare Pages (ใช้กับ repo แบบ private ได้)
+
+1. Cloudflare > Workers & Pages > Create > Pages > Connect to Git > เลือก repo นี้
+2. Framework preset: None · Build command: เว้นว่าง · Build output directory: `/`
+3. ทุกครั้งที่ push เข้า `main` Cloudflare จะเอาขึ้นเว็บให้เอง (แผนฟรี 500 ครั้ง/เดือน)
+4. ไฟล์ `_headers` ตั้งให้ `sw.js` / หน้าแรก / manifest ไม่ค้าง cache และเสิร์ฟ `.well-known/assetlinks.json` ถูกชนิด
+
+## เอาขึ้น GitHub Pages (แบบเดิม ใช้ได้เฉพาะ repo Public)
 
 1. สร้าง repo ชื่อ `roadbook-nav` (Public) แล้วอัปโหลดทุกไฟล์ในโฟลเดอร์นี้ (ให้ `index.html` อยู่ชั้นบนสุด)
 2. Settings > Pages > Source: Deploy from a branch, Branch `main`, โฟลเดอร์ `/ (root)` > Save
