@@ -16,7 +16,7 @@ import { I18N } from './i18n.js';
 import { LAYERS, corridorUrls, capUrls, prefetch, countTiles, MAX_TILES, TILE_CACHE } from './tiles.js';
 
 // ---------- ค่าคงที่ ----------
-const APP_VER = '1.2.0';
+const APP_VER = '1.2.1';
 const RB = window.RB, RBS = window.RBS, L = window.L;
 const K_CFG = 'rbn.cfg.v1', K_CUR = 'rbn.cur', K_STATE = 'rbn.st.';
 const LOG_MAX = 20000;          // จุดเส้นที่วิ่งสูงสุดที่เก็บ
@@ -776,6 +776,7 @@ function renderNav() {
   $('bnSim').hidden = !SIM.on;
   if (SIM.on) { $('bnSimTxt').textContent = t('sim.on'); $('bSimSpeed').textContent = CFG.simSpeed + ' km/h'; }
   renderClock(s);
+  renderWp(s, off);
   if (!s) {
     boxFill(null, null, { km: 'dNextKm', tulip: 'dNextTulip', text: 'dNextText', in: 'dNextIn' }, true);
     boxFill(null, null, { km: 'dThenKm', tulip: 'dThenTulip', text: 'dThenText' });
@@ -786,6 +787,22 @@ function renderNav() {
   $('dThen').hidden = !s.then;
   renderStrip(s);
   renderTsd(s);
+}
+/**
+ * ลูกศรชี้ไปจุดถัดไป + ระยะเป็นเส้นตรง (แบบ RallyTab) — ช่วยตอนหลง / ก่อนถึงจุดเริ่ม
+ * ลูกศรหมุนเทียบทิศที่รถวิ่ง (CAP); ถ้ารถจอด/ช้า ไม่มี CAP ให้แสดงทิศเข็มทิศแทน
+ * แสดงเฉพาะตอนยังไม่อยู่บนเส้น / ออกนอกเส้นทาง (บนเส้นปกติ กล่องจุดถัดไปบอกระยะตามถนนอยู่แล้ว และไม่กินที่บรรทัด)
+ */
+function renderWp(s, off) {
+  const el = $('dWp'), fx = N.fix, tg = s && s.next, lost = N.d == null || !!(N.match && N.match.offRoute);
+  if (!active() || !fx || !lost || !tg || !isFinite(tg.lat) || !isFinite(tg.lon)) { el.hidden = true; return; }
+  const a = [fx.lat, fx.lon], b = [tg.lat, tg.lon], dist = RB.hav(a, b), brg = RB.bearing(a, b), n = s.ps.indexOf(tg) + 1;
+  el.hidden = false; el.classList.toggle('off', !!off);
+  const arr = $('dWpArr');
+  if (N.cap != null) { arr.style.display = ''; arr.style.transform = 'rotate(' + Math.round(brg - N.cap) + 'deg)'; $('dWpDir').textContent = ''; }
+  else { arr.style.display = 'none'; $('dWpDir').textContent = compass(brg); }
+  $('dWpTxt').textContent = '#' + n + ' ' + fmtDist(dist);
+  el.setAttribute('aria-label', t('wp.aria', { n, d: fmtDist(dist) }));
 }
 function renderTsd(s) {
   const tsd = s.st.tsd && s.st.tsd.length, t0 = ST.tsdStart[s.st.id];

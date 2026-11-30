@@ -64,6 +64,11 @@ body.nomap #mapWrap{display:none}
 .trip-cell .mid{font-family:var(--f);font-weight:700;font-size:clamp(32px,min(11vw,9vh),56px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
 .status{display:flex;gap:14px;align-items:center;font-family:var(--f);font-size:19px;font-weight:600;color:var(--mute);flex-wrap:wrap}
 #dLeft{color:var(--ink)}
+/* ลูกศรชี้จุดถัดไป (ระยะเส้นตรง) — ตอนออกนอกเส้นทางขยายเป็นพื้นแดง */
+.wp{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wp-arr{width:22px;height:22px;flex:none;transition:transform .4s}
+.wp.off{background:var(--red);color:#fff;padding:2px 8px;border-radius:3px;font-size:24px}
+.wp.off .wp-arr{width:30px;height:30px}
 .status .clock{margin-left:auto;color:var(--ink);font-weight:800;font-size:26px;font-variant-numeric:tabular-nums}
 .gps{display:inline-flex;align-items:center;gap:6px}
 .gdot{width:12px;height:12px;border-radius:50%;background:#999;border:1.5px solid var(--ink)}

@@ -41,7 +41,7 @@ export const I18N = {
     'group.title': 'คุณวิ่งกลุ่มไหน', 'group.body': 'roadbook นี้มีหลายกลุ่มที่วิ่งลำดับต่างกัน เลข SS จะเปลี่ยนตามกลุ่มที่เลือก (เปลี่ยนทีหลังได้)',
     'group.all': 'ทุกช่วง (ไม่แยกกลุ่ม)', 'group.legs': '{n} ช่วง', 'group.btn': '{g}  — เปลี่ยนกลุ่ม', 'group.on': 'เลือก {g} แล้ว', 'group.off': 'แสดงทุกช่วง',
     // นำทาง
-    'nav.total': 'ระยะรวม km', 'nav.partial': 'ช่วง km', 'nav.offroute': 'ออกนอกเส้นทาง', 'nav.sync': 'Sync จุด',
+    'nav.total': 'ระยะรวม km', 'nav.partial': 'ช่วง km', 'nav.offroute': 'ออกนอกเส้นทาง', 'wp.aria': 'จุดถัดไป #{n} ห่างเป็นเส้นตรง {d}', 'nav.sync': 'Sync จุด',
     'nav.more': 'เพิ่มเติม', 'nav.left': 'เหลือ {km}', 'nav.gpsStart': 'เริ่ม GPS', 'nav.gpsStop': 'หยุด GPS', 'nav.noNext': 'ไม่มีจุดถัดไป',
     'nav.tsdStart': 'เริ่ม TSD', 'nav.tsdRunning': 'กำลังจับ', 'nav.target': 'เป้า',
     'nav.late': 'ช้ากว่าเป้า', 'nav.early': 'เร็วกว่าเป้า', 'nav.onTime': 'ตรงเป้า', 'nav.tsdHint': 'กดค้างตอนออกตัว',
@@ -148,7 +148,7 @@ export const I18N = {
     'kind.road': 'Road section', 'kind.roadShort': 'RS',
     'group.title': 'Which group are you in?', 'group.body': 'This roadbook has groups that run the legs in a different order. SS numbers follow the group you pick (you can change it later)',
     'group.all': 'All legs (no group)', 'group.legs': '{n} legs', 'group.btn': '{g}  — change group', 'group.on': '{g} selected', 'group.off': 'Showing all legs',
-    'nav.total': 'Total km', 'nav.partial': 'Partial km', 'nav.offroute': 'Off route', 'nav.sync': 'Sync point',
+    'nav.total': 'Total km', 'nav.partial': 'Partial km', 'nav.offroute': 'Off route', 'wp.aria': 'Next point #{n}, {d} in a straight line', 'nav.sync': 'Sync point',
     'nav.more': 'More', 'nav.left': '{km} to go', 'nav.gpsStart': 'Start GPS', 'nav.gpsStop': 'Stop GPS', 'nav.noNext': 'No next point',
     'nav.tsdStart': 'Start TSD', 'nav.tsdRunning': 'Running', 'nav.target': 'Target',
     'nav.late': 'Late', 'nav.early': 'Early', 'nav.onTime': 'On time', 'nav.tsdHint': 'Hold it when you leave',
