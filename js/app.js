@@ -16,7 +16,7 @@ import { I18N } from './i18n.js';
 import { LAYERS, corridorUrls, capUrls, prefetch, countTiles, MAX_TILES, TILE_CACHE } from './tiles.js';
 
 // ---------- ค่าคงที่ ----------
-const APP_VER = '1.1.4';
+const APP_VER = '1.2.0';
 const RB = window.RB, RBS = window.RBS, L = window.L;
 const K_CFG = 'rbn.cfg.v1', K_CUR = 'rbn.cur', K_STATE = 'rbn.st.';
 const LOG_MAX = 20000;          // จุดเส้นที่วิ่งสูงสุดที่เก็บ
@@ -672,10 +672,25 @@ act($('bTsd'), () => {
 // ---------- แถบแจ้ง ----------
 function stageStart(st) { const p = K.pts(st)[0]; return p && p.d < 50 ? [p.lat, p.lon] : st.track[0]; }
 function compass(b) { return ['↑ N', '↗ NE', '→ E', '↘ SE', '↓ S', '↙ SW', '← W', '↖ NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8]; }
-function openDirections(lat, lon) {
+/** เปิดแอปนำทางไปพิกัด: Google Maps / Waze หรือ geo: (Android ให้เลือกแอป เช่น OsmAnd, Petal Maps) */
+function openDirections(lat, lon, label) {
   const ll = (+lat).toFixed(6) + ',' + (+lon).toFixed(6);
+  if (CFG.navApp === 'geo') {
+    const name = String(label || '').replace(/[()]/g, ' ').trim();
+    location.href = 'geo:' + ll + '?q=' + ll + (name ? '(' + encodeURIComponent(name) + ')' : '');
+    return;
+  }
   window.open(CFG.navApp === 'waze' ? 'https://waze.com/ul?ll=' + ll + '&navigate=yes' : 'https://www.google.com/maps/dir/?api=1&destination=' + ll + '&travelmode=driving', '_blank');
 }
+function navAppName() { return CFG.navApp === 'waze' ? 'Waze' : CFG.navApp === 'geo' ? t('set.navAskApp') : 'Google Maps'; }
+/** นำทางไปจุดใน roadbook (ถามก่อน กันกดโดนตอนรถสั่น) — n = เลขช่องที่เห็นในเล่ม */
+function goPoint(p, n, f) {
+  if (!p || !isFinite(p.lat) || !isFinite(p.lon)) { toast(t('pt.noPos')); return; }
+  const km = fmtKm(p.d * (f || 1) / 1000, CFG.navDec);
+  ask({ title: t('pt.goTitle', { n }), body: t('pt.goBody', { app: navAppName(), n, km }), ok: t('pt.go'), cancel: t('common.cancel') })
+    .then((ok) => { if (ok) openDirections(p.lat, p.lon, '#' + n + ' ' + (p.place || p.code || '')); });
+}
+$('bOffGo').onclick = () => { const s = navState(); if (s && s.next) goPoint(s.next, s.ps.indexOf(s.next) + 1, s.f); };
 $('bGo').onclick = () => { const st = stage(); if (st) { const a = stageStart(st); openDirections(a[0], a[1]); } };
 $('bEndGo').onclick = () => { const nx = LIST[stageIdx() + 1]; if (nx) { selectStage(nx.id); toast(t('toast.stage', { name: nx.name })); } };
 $('bOtherGo').onclick = () => { const o = N.other; if (o) { selectStage(o.st.id); toast(t('toast.stage', { name: o.st.name })); } };
@@ -699,7 +714,10 @@ function boxFill(p, s, ids, big) {
   const ink = isNight() && !big ? '#fff' : '#000', ins = instr(p);
   km.textContent = '#' + (s.ps.indexOf(p) + 1) + '  ' + fmtKm(p.d * s.f / 1000);
   tu.innerHTML = tulip(p, { size: big ? 84 : 52, ink });
-  tx.replaceChildren(...tagEls(p), p.place ? h('b', null, p.place) : '', ins.main ? h('span', null, ins.main) : '', p.note ? h('span', { class: 'en' }, p.note) : '', symsEl(p, big ? 34 : 24) || '');
+  const n = s.ps.indexOf(p) + 1;
+  const goBtn = big ? h('button', { type: 'button', class: 'pt-go', 'aria-label': t('pt.goTo', { n }) }, t('pt.go')) : '';
+  if (goBtn) goBtn.onclick = () => goPoint(p, n, s.f);
+  tx.replaceChildren(...tagEls(p), p.place ? h('b', null, p.place) : '', ins.main ? h('span', null, ins.main) : '', p.note ? h('span', { class: 'en' }, p.note) : '', symsEl(p, big ? 34 : 24) || '', goBtn);
   if (ids.in) {
     const dist = s.x == null ? null : (p.d - s.x) * s.f;
     const [v, u] = dist == null ? ['--', ''] : dist >= 1000 ? [(dist / 1000).toFixed(2), 'km'] : [String(Math.max(0, Math.round(dist / 10) * 10)), 'm'];
@@ -753,6 +771,8 @@ function renderNav() {
   $('bnEnd').hidden = !atEnd || !!other; if (atEnd) $('bnEndTxt').textContent = t('end.txt', { name: nx.name });
   $('bnGo').hidden = !go || !!other; if (go) $('bnGoTxt').textContent = t('go.far', go);
   $('bnOff').hidden = !off || !!go || !!other; if (off) $('bnOffM').textContent = Math.round(N.match.off) + ' m';
+  const offNext = off && s && s.next ? s.ps.indexOf(s.next) + 1 : 0;
+  $('bOffGo').hidden = !offNext; if (offNext) $('bOffGo').textContent = t('pt.goTo', { n: offNext });
   $('bnSim').hidden = !SIM.on;
   if (SIM.on) { $('bnSimTxt').textContent = t('sim.on'); $('bSimSpeed').textContent = CFG.simSpeed + ' km/h'; }
   renderClock(s);
@@ -825,6 +845,11 @@ function capOut(st, p) {
   return m.get(p.id);
 }
 const STRIP = { key: null, rows: [], target: -1, userAt: 0, progUntil: 0 };
+function goBtnFor(p, n, f) {
+  const b = h('button', { type: 'button', class: 'pt-go', 'aria-label': t('pt.goTo', { n }) }, t('pt.go'));
+  b.onclick = () => goPoint(p, n, f);
+  return b;
+}
 /** สร้างแถวของช่วงนี้ (ทำใหม่เมื่อเปลี่ยนช่วง / ภาษา / จอกลางคืน) */
 function buildStrip(st, s) {
   const box = $('strip'); box.replaceChildren(); STRIP.rows = []; STRIP.target = -1;
@@ -841,7 +866,8 @@ function buildStrip(st, s) {
       svgEl(tulip(p, { size: 64, ink }), 'sr-tu'),
       h('div', { class: 'sr-tx' }, ...tagEls(p), p.place ? h('b', null, p.place) : '', ins.main ? h('span', null, ins.main) : '',
         ins.sub ? h('span', { class: 'en' }, ins.sub) : '', p.note ? h('span', { class: 'en' }, p.note) : '', symsEl(p, 26) || '',
-        cap != null && p.type !== 'FINISH' ? h('span', { class: 'sr-cap' }, fmtCap(cap)) : ''));
+        cap != null && p.type !== 'FINISH' ? h('span', { class: 'sr-cap' }, fmtCap(cap)) : '',
+        isFinite(p.lat) && isFinite(p.lon) ? goBtnFor(p, i + 1, s.f) : ''));
     box.append(el); STRIP.rows.push({ p, el, inEl });
     prev = km;
   });
@@ -994,7 +1020,7 @@ function renderSettings() {
     grp(t('set.map'), [
       chk('map', t('more.map')),
       row(t('set.layer'), seg('layer', [['osm', t('fab.map')], ['sat', t('fab.sat')]])),
-      row(t('set.navApp'), seg('navApp', [['gmaps', 'Google Maps'], ['waze', 'Waze']])),
+      row(t('set.navApp'), seg('navApp', [['gmaps', 'Google Maps'], ['waze', 'Waze'], ['geo', t('set.navAsk')]])),
       h('div', { class: 'set-row' }, h('span', { class: 'set-lbl', id: 'sTiles' }, t('set.tilesCounting')), h('button', { type: 'button', onclick: () => { $('setDlg').close(); downloadTiles(); } }, t('tiles.btn'))),
       h('button', { type: 'button', onclick: clearTiles }, t('set.tilesClear'))
     ]),

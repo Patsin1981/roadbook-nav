@@ -225,6 +225,14 @@ body.night .sr.next .sr-k,body.night .sr.next .sr-tu{background:var(--mark)}
 body.night .sr.next .sr-in{color:#000}
 .sr.next.flash{animation:flash .5s steps(1) 4}
 .strip .note{padding:12px}
+/* ปุ่มนำทางไปจุด (GPS to point): โชว์เฉพาะแถวถัดไป / กล่องถัดไป */
+.pt-go{align-self:flex-start;min-height:44px;margin-top:4px;padding:0 12px;font-weight:700;font-size:16px;border-color:var(--blue);color:var(--blue);background:var(--paper)}
+.pt-go::before{content:"";width:12px;height:12px;border:3px solid currentColor;border-radius:50% 50% 50% 0;transform:rotate(-45deg);margin-right:2px}
+.sr .pt-go{display:none}
+.sr.next .pt-go{display:inline-flex;background:#fff;color:#0050B3;border-color:#0050B3}
+body.night .pt-go{border-color:#6CB4FF;color:#6CB4FF}
+body.night .sr.next .pt-go{background:#000;color:#6CB4FF;border-color:#6CB4FF}
+.rb-box.next .pt-go{background:#fff;color:#0050B3;border-color:#0050B3}
 /* โหมดเล่มบนมือถือแนวตั้ง: ซ่อนแผนที่ให้เห็นหลายแถว (แนวนอน / แท็บเล็ต แผนที่อยู่ข้างๆ) */
 @media (max-width:899.98px) and (orientation:portrait),(max-width:639.98px){
   body.view-strip main{grid-template-rows:minmax(0,1fr)}
