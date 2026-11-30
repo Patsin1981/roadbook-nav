@@ -1,6 +1,8 @@
 # ไฟล์ใน repo ที่ไม่เอาขึ้นเว็บ (รูปแบบเดียวกับ .gitignore)
 .git
 .github
+.github/**
+/.github/
 .gitattributes
 .nojekyll
 .assetsignore
